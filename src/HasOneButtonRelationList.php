@@ -75,6 +75,7 @@ class HasOneButtonRelationList extends ArrayList
                 $parentClass = $parent->getClassName();
 
                 $schema = $parentClass::getSchema();
+                $polymorphic = false;
                 $hasOneFieldName = $schema->getRemoteJoinField(
                     $parentClass,
                     $relationName,

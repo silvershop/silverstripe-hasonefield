@@ -8,10 +8,9 @@ use SilverStripe\Forms\GridField\GridFieldButtonRow;
 
 class GridFieldHasOneButtonRow extends GridFieldButtonRow
 {
-
     public function getHTMLFragments($gridField)
     {
-        $data = new ArrayData(array(
+        $data = ArrayData::create(array(
             "GridField" => $gridField,
             "TargetFragmentName" => $this->targetFragment,
             "LeftFragment" => "\$DefineFragment(buttons-{$this->targetFragment}-left)",

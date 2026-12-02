@@ -1,6 +1,7 @@
 # SilverStripe has_one field
 
-[![Build Status](https://travis-ci.org/silvershop/silverstripe-hasonefield.svg?branch=master)](https://travis-ci.org/silvershop/silverstripe-hasonefield)
+[![CI](https://github.com/silvershop/silverstripe-hasonefield/actions/workflows/ci.yml/badge.svg)](https://github.com/silvershop/silverstripe-hasonefield/actions/workflows/ci.yml)
+[![Lint](https://github.com/silvershop/silverstripe-hasonefield/actions/workflows/lint.yml/badge.svg)](https://github.com/silvershop/silverstripe-hasonefield/actions/workflows/lint.yml)
 [![Latest Stable Version](https://poser.pugx.org/silvershop/silverstripe-hasonefield/v/stable)](https://packagist.org/packages/silvershop/silverstripe-hasonefield)
 [![Latest Unstable Version](https://poser.pugx.org/silvershop/silverstripe-hasonefield/v/unstable)](https://packagist.org/packages/silvershop/silverstripe-hasonefield)
 

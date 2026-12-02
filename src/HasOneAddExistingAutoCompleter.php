@@ -11,6 +11,7 @@ use SilverStripe\Forms\GridField\GridFieldAddExistingAutocompleter;
 use SilverStripe\ORM\{ DataList, DataObject };
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Convert;
+use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Control\HTTPResponse;
 use SilverStripe\View\TemplateEngine;
 use SilverStripe\View\ViewLayerData;
@@ -24,7 +25,7 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
     /**
      * Check if a record has been set, if so, don't load the fields
      *
-     * @param GridField $gridField
+     * @param HasOneButtonField $gridField
      *
      * @return array
      */
@@ -42,7 +43,7 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
     /**
      * Overwrite default add to and inlude redirect
      *
-     * @param GridField $gridField
+     * @param HasOneButtonField $gridField
      * @param string $actionName Action identifier, see {@link getActions()}.
      * @param array $arguments Arguments relevant for this
      * @param array $data All form data
@@ -62,19 +63,19 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
             $item = $list->byID($relationID);
 
             if (empty($parent)) {
-                throw new ValidationException(
+                throw ValidationException::create(
                     _t(__CLASS__ . '.ParentNotFound', "Parent record not found")
                 );
             }
 
             if (!$parent->canEdit()) {
-                throw new ValidationException(
+                throw ValidationException::create(
                     _t(__CLASS__ . '.EditPermissionsFailure', "No permission to edit record")
                 );
             }
 
             if (empty($item) || !$item->canView()) {
-                throw new ValidationException(
+                throw ValidationException::create(
                     _t(__CLASS__ . '.ItemNotFound', "Related record not found")
                 );
             }
@@ -96,7 +97,7 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
     /**
      * Returns a json array of a search results that can be used by for example Jquery.ui.autosuggestion
      *
-     * @param GridField $gridField
+     * @param HasOneButtonField $gridField
      * @param HTTPRequest $request
      * @return string
      */
@@ -161,7 +162,7 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
             ];
         }
         Config::unnest();
-        $response = new HTTPResponse(json_encode($json));
+        $response = HTTPResponse::create(json_encode($json));
         $response->addHeader('Content-Type', 'application/json');
         return $response;
     }

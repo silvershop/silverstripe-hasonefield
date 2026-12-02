@@ -1,0 +1,6 @@
+parameters:
+    level: 5
+    # Silverstripe PHPDoc types are often looser than the runtime values (e.g. properties that default to null)
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src

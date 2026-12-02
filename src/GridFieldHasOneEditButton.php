@@ -13,7 +13,6 @@ use SilverStripe\View\SSViewer;
  */
 class GridFieldHasOneEditButton extends GridFieldAddNewButton implements GridField_HTMLProvider
 {
-
     /**
      * @param \SilverShop\HasOneField\HasOneButtonField $gridField
      * @return array
@@ -27,7 +26,9 @@ class GridFieldHasOneEditButton extends GridFieldAddNewButton implements GridFie
         }
 
         $singleton = singleton($gridField->getModelClass());
-        if (!$singleton->canCreate()) return [];
+        if (!$singleton->canCreate()) {
+            return [];
+        }
 
         if (!$this->buttonName) {
             // provide a default button name, can be changed by calling {@link setButtonName()} on this component
