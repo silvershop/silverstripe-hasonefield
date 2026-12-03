@@ -1,5 +1,6 @@
 /.idea/
 /composer.lock
 /resources/
+/public/
 /vendor/
 /node_modules/

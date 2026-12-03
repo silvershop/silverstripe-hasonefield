@@ -98,7 +98,7 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
     /**
      * Manipulate the state to add a new relation
      *
-     * @param GridField|HasOneButtonField $gridField
+     * @param HasOneButtonField $gridField
      * @param string $actionName Action identifier, see {@link getActions()}.
      * @param array $arguments Arguments relevant for this
      * @param array $data All form data
@@ -111,22 +111,26 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
         }
 
         $record = $gridField->getRecord();
-        if (!$record || !$record->exists()) return;
+        if (!$record || !$record->exists()) {
+            return;
+        }
 
         /** @var DataObject|null $item */
         $item = $gridField->getList()->byID($record->ID);
-        if ($item === null) return;
+        if ($item === null) {
+            return;
+        }
 
         // unlinking writes to the parent record, so the user must be able to edit it
         $parent = $this->getParent();
         if ($parent instanceof DataObject && !$parent->canEdit()) {
-            throw new ValidationException(
+            throw ValidationException::create(
                 _t(__CLASS__ . '.EditPermissionsFailure', "No permission to unlink record")
             );
         }
 
         if (!$item->canEdit()) {
-            throw new ValidationException(
+            throw ValidationException::create(
                 _t(__CLASS__ . '.EditPermissionsFailure', "No permission to unlink record")
             );
         }
@@ -135,7 +139,7 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
 
         if ($actionName === 'deleterecord') {
             if (!$item->canDelete()) {
-                throw new ValidationException(
+                throw ValidationException::create(
                     _t(__CLASS__ . '.DeletePermissionsFailure', "No delete permissions")
                 );
             }
@@ -152,16 +156,18 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
     }
 
     /**
-     * @param GridField|HasOneButtonField $gridField
+     * @param HasOneButtonField $gridField
      * @return array
      */
     public function getHTMLFragments($gridField)
     {
         $record = $gridField->getRecord();
-        if (!$record || !$record->exists()) return [];
+        if (!$record || !$record->exists()) {
+            return [];
+        }
 
         if (!$this->getRemoveRelation()) {
-            $field = new GridField_FormAction(
+            $field = GridField_FormAction::create(
                 $gridField,
                 'gridfield_unlinkrelation',
                 _t(__CLASS__ . '.Delete', 'Delete'),
@@ -170,9 +176,12 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
             );
 
             $field->setAttribute('data-icon', 'chain--plus')
-                ->addExtraClass('align-items-center d-flex btn btn-outline-secondary font-icon-trash action_gridfield_unlinkrelation');
+                ->addExtraClass(
+                    'align-items-center d-flex btn btn-outline-secondary '
+                    . 'font-icon-trash action_gridfield_unlinkrelation'
+                );
         } else {
-            $field = new GridField_FormAction(
+            $field = GridField_FormAction::create(
                 $gridField,
                 'gridfield_unlinkrelation',
                 _t(__CLASS__ . '.Unlink', "Unlink"),
@@ -181,7 +190,10 @@ class GridFieldHasOneUnlinkButton implements GridField_HTMLProvider, GridField_A
             );
 
             $field->setAttribute('data-icon', 'chain--plus')
-                ->addExtraClass('align-items-center d-flex btn btn-outline-secondary font-icon-link-broken action_gridfield_unlinkrelation');
+                ->addExtraClass(
+                    'align-items-center d-flex btn btn-outline-secondary '
+                    . 'font-icon-link-broken action_gridfield_unlinkrelation'
+                );
         }
 
         return [

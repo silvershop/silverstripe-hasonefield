@@ -42,6 +42,10 @@ class GridFieldHasOneViewButton extends AbstractGridFieldComponent implements Gr
         $this->requireSudoMode = $requireSudoMode;
     }
 
+    /**
+     * @param HasOneButtonField $gridField
+     * @return array
+     */
     public function getHTMLFragments($gridField)
     {
         $record = $gridField->getRecord();
@@ -52,8 +56,14 @@ class GridFieldHasOneViewButton extends AbstractGridFieldComponent implements Gr
 
         if (!$this->buttonName) {
             // provide a default button name, can be changed by calling {@link setButtonName()} on this component
-            $objectName = $singleton->hasMethod('i18n_singular_name') ? $singleton->i18n_singular_name() : ClassInfo::shortName($singleton);
-            $this->buttonName = _t('SilverStripe\\Forms\\GridField\\GridField.View', 'View {name}', ['name' => $objectName]);
+            $objectName = $singleton->hasMethod('i18n_singular_name')
+                ? $singleton->i18n_singular_name()
+                : ClassInfo::shortName($singleton);
+            $this->buttonName = _t(
+                'SilverStripe\\Forms\\GridField\\GridField.View',
+                'View {name}',
+                ['name' => $objectName]
+            );
         }
 
         $viewLink = Controller::join_links($gridField->Link('item'), $record->ID, 'view');
@@ -63,7 +73,7 @@ class GridFieldHasOneViewButton extends AbstractGridFieldComponent implements Gr
             $viewLink = Controller::join_links($gridField->Link('item'), $record->ID, 'edit');
         }
 
-        $data = new ArrayData([
+        $data = ArrayData::create([
             'ViewLink' => $viewLink,
             'ButtonName' => $this->buttonName,
         ]);

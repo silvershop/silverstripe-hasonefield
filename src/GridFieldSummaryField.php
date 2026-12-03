@@ -12,7 +12,6 @@ use SilverStripe\Forms\ReadonlyField;
  */
 class GridFieldSummaryField implements GridField_HTMLProvider
 {
-
     /**
      * The name of the relation
      *
@@ -112,7 +111,7 @@ class GridFieldSummaryField implements GridField_HTMLProvider
     /**
      * Generate HTML for the GridField
      *
-     * @param GridField|HasOneButtonField $gridField The current GridField
+     * @param HasOneButtonField $gridField The current GridField
      * @return array
      */
     public function getHTMLFragments($gridField)

@@ -13,7 +13,6 @@ use SilverStripe\Forms\GridField\GridFieldDetailForm;
  */
 class HasOneButtonField extends GridField
 {
-
     /**
      * The related object to the parent
      *
@@ -56,22 +55,28 @@ class HasOneButtonField extends GridField
      * @param GridFieldConfig|null $customConfig
      * @param boolean|null $useAutocompleter
      */
-    public function __construct(DataObject $parent, $relationName, $fieldName = null, $title = null, ?GridFieldConfig $customConfig = null, $useAutocompleter = true)
-    {
+    public function __construct(
+        DataObject $parent,
+        $relationName,
+        $fieldName = null,
+        $title = null,
+        ?GridFieldConfig $customConfig = null,
+        $useAutocompleter = true
+    ) {
         $record = $parent->{$relationName}();
         $this->setRecord($record);
         $this->parent = $parent;
         $this->relation = $relationName;
 
         $config = GridFieldConfig::create()
-            ->addComponent(new GridFieldHasOneButtonRow())
+            ->addComponent(GridFieldHasOneButtonRow::create())
             ->addComponent(new GridFieldSummaryField($relationName))
-            ->addComponent(new GridFieldDetailForm())
+            ->addComponent(GridFieldDetailForm::create())
             ->addComponent(new GridFieldHasOneUnlinkButton($parent, 'buttons-before-right'))
-            ->addComponent(new GridFieldHasOneEditButton('buttons-before-right'));
+            ->addComponent(GridFieldHasOneEditButton::create('buttons-before-right'));
 
         if ($useAutocompleter) {
-            $config->addComponent(new HasOneAddExistingAutoCompleter('buttons-before-right'));
+            $config->addComponent(HasOneAddExistingAutoCompleter::create('buttons-before-right'));
         }
 
         $list = HasOneButtonRelationList::create($parent, $this->record, $relationName);
@@ -146,6 +151,7 @@ class HasOneButtonField extends GridField
     }
 
 
+    // phpcs:ignore PSR1.Methods.CamelCapsMethodName.NotCamelCaps -- overrides GridField::FieldHolder()
     public function FieldHolder($properties = [])
     {
         Requirements::css("silvershop/silverstripe-hasonefield:client/dist/styles/bundle.css");
@@ -157,7 +163,7 @@ class HasOneButtonField extends GridField
     /**
      * Custom Readonly transformation to add a view button
      *
-     * @return HasOneButtonField
+     * @return GridField
      */
     public function performReadonlyTransformation()
     {
