@@ -16,6 +16,7 @@ class SearchTestRecord extends DataObject implements TestOnly
         'Surname' => 'Varchar',
         'StartDate' => 'Date',
         'EndDate' => 'Date',
+        'Number' => 'Int',
     ];
 
     private static $has_one = [

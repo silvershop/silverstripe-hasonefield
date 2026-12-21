@@ -9,7 +9,7 @@ use SilverStripe\Forms\GridField\GridField;
 use SilverStripe\View\SSViewer;
 use SilverStripe\Forms\GridField\GridFieldAddExistingAutocompleter;
 use SilverStripe\ORM\{ DataList, DataObject };
-use SilverStripe\ORM\FieldType\DBString;
+use SilverStripe\ORM\FieldType\{ DBComposite, DBDate, DBField, DBString, DBTime };
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Convert;
 use SilverStripe\Control\HTTPRequest;
@@ -23,6 +23,17 @@ use LogicException;
  */
 class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
 {
+    /**
+     * Filters that compare against a boundary value, which a typed term is not.
+     */
+    private const RANGE_FILTERS = [
+        'GreaterThan',
+        'GreaterThanOrEqual',
+        'LessThan',
+        'LessThanOrEqual',
+        'WithinRange',
+    ];
+
     /**
      * Check if a record has been set, if so, don't load the fields
      *
@@ -123,10 +134,8 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
             );
         }
 
-        // The autocompleter is a free-text search, so it can only target string-backed
-        // columns. Resolve match_any aliases down to their real fields and drop anything
-        // that isn't text-searchable (e.g. date/number fields), which otherwise throws
-        // when the typed term is filtered against a non-string column (see #82).
+        // Resolve match_any aliases down to their real fields and drop the ones a typed
+        // term can't be filtered against, which would otherwise throw (see #82).
         $searchFields = $this->resolveSearchFields($dataClass, $searchFields);
         if (!$searchFields) {
             return $this->emptyResponse();
@@ -180,10 +189,11 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
     /**
      * Resolve the configured searchable fields into a list this free-text autocompleter
      * can safely filter on. match_any aliases (virtual field names with no database
-     * column of their own) are expanded into the fields they target, and only
-     * string-backed columns are kept, because filtering a typed term against a
-     * non-string column such as a date throws (see #82). Dot-notation relation paths
-     * are supported. If nothing survives, the conventional Title/Name columns are used.
+     * column of their own) are expanded into the fields they target, and names that
+     * don't resolve to a database column are dropped (see #82). Number and date columns
+     * stay searchable, except with a filter that makes no sense for a typed term.
+     * Dot-notation relation paths are supported. If nothing survives, the conventional
+     * Title/Name columns are used.
      *
      * @param class-string<DataObject> $dataClass
      * @param array<string> $searchFields
@@ -207,18 +217,31 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
             $expanded[] = [$name, $filter];
         }
 
-        // Keep only fields backed by a string database column.
+        // Keep only fields with a database column the typed term can be filtered against.
         $resolved = [];
         foreach ($expanded as [$name, $filter]) {
-            if (!$this->isTextSearchableField($dataClass, $name)) {
+            $dbField = $this->resolveDbField($dataClass, $name);
+            if (!$dbField || $dbField instanceof DBComposite) {
                 continue;
+            }
+            if ($filter !== null && !$dbField instanceof DBString) {
+                [$filterName, $modifiers] = array_pad(explode(':', $filter, 2), 2, null);
+                // "Greater than" and the like can't be applied to a typed term: a date
+                // column throws, a number column matches unrelated records.
+                if (in_array($filterName, self::RANGE_FILTERS, true)) {
+                    continue;
+                }
+                // An exact match parses the term as a date, which throws on any other text.
+                if ($filterName === 'ExactMatch' && ($dbField instanceof DBDate || $dbField instanceof DBTime)) {
+                    $filter = $modifiers === null ? 'StartsWith' : "StartsWith:{$modifiers}";
+                }
             }
             $resolved[] = $filter === null ? $name : "{$name}:{$filter}";
         }
         $resolved = array_values(array_unique($resolved));
 
-        // If no text field survived (e.g. all configured fields are dates), fall back
-        // to the conventional Title/Name columns so search still works.
+        // If no field survived (e.g. only date ranges are configured), fall back to the
+        // conventional Title/Name columns so search still works.
         if (!$resolved) {
             $singleton = DataObject::singleton($dataClass);
             foreach (['Title', 'Name'] as $fallback) {
@@ -232,12 +255,12 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
     }
 
     /**
-     * Whether a (possibly dot-notation relation) field resolves to a string-backed
-     * database column that a free-text LIKE search can target.
+     * Find the database column a (possibly dot-notation relation) field name points to,
+     * or null if there is none.
      *
      * @param class-string<DataObject> $dataClass
      */
-    protected function isTextSearchableField(string $dataClass, string $fieldName): bool
+    protected function resolveDbField(string $dataClass, string $fieldName): ?DBField
     {
         $singleton = DataObject::singleton($dataClass);
         $parts = explode('.', $fieldName);
@@ -245,12 +268,11 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
         foreach ($parts as $relation) {
             $relationClass = $singleton->getRelationClass($relation);
             if (!$relationClass || !is_a($relationClass, DataObject::class, true)) {
-                return false;
+                return null;
             }
             $singleton = DataObject::singleton($relationClass);
         }
-        return $field !== null && $field !== ''
-            && $singleton->dbObject($field) instanceof DBString;
+        return $singleton->dbObject($field);
     }
 
     protected function emptyResponse(): HTTPResponse
