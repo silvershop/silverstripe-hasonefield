@@ -9,6 +9,7 @@ use SilverStripe\Forms\GridField\GridField;
 use SilverStripe\View\SSViewer;
 use SilverStripe\Forms\GridField\GridFieldAddExistingAutocompleter;
 use SilverStripe\ORM\{ DataList, DataObject };
+use SilverStripe\ORM\FieldType\{ DBComposite, DBDate, DBField, DBString, DBTime };
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Convert;
 use SilverStripe\Control\HTTPRequest;
@@ -22,6 +23,17 @@ use LogicException;
  */
 class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
 {
+    /**
+     * Filters that compare against a boundary value, which a typed term is not.
+     */
+    private const RANGE_FILTERS = [
+        'GreaterThan',
+        'GreaterThanOrEqual',
+        'LessThan',
+        'LessThanOrEqual',
+        'WithinRange',
+    ];
+
     /**
      * Check if a record has been set, if so, don't load the fields
      *
@@ -122,6 +134,13 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
             );
         }
 
+        // Resolve match_any aliases down to their real fields and drop the ones a typed
+        // term can't be filtered against, which would otherwise throw (see #82).
+        $searchFields = $this->resolveSearchFields($dataClass, $searchFields);
+        if (!$searchFields) {
+            return $this->emptyResponse();
+        }
+
         $params = [];
         foreach ($searchFields as $searchField) {
             $name = (strpos($searchField ?? '', ':') !== false) ? $searchField : "$searchField:StartsWith";
@@ -163,6 +182,102 @@ class HasOneAddExistingAutoCompleter extends GridFieldAddExistingAutocompleter
         }
         Config::unnest();
         $response = HTTPResponse::create(json_encode($json));
+        $response->addHeader('Content-Type', 'application/json');
+        return $response;
+    }
+
+    /**
+     * Resolve the configured searchable fields into a list this free-text autocompleter
+     * can safely filter on. match_any aliases (virtual field names with no database
+     * column of their own) are expanded into the fields they target, and names that
+     * don't resolve to a database column are dropped (see #82). Number and date columns
+     * stay searchable, except with a filter that makes no sense for a typed term.
+     * Dot-notation relation paths are supported. If nothing survives, the conventional
+     * Title/Name columns are used.
+     *
+     * @param class-string<DataObject> $dataClass
+     * @param array<string> $searchFields
+     * @return array<string>
+     */
+    protected function resolveSearchFields(string $dataClass, array $searchFields): array
+    {
+        $spec = Config::forClass($dataClass)->get('searchable_fields') ?? [];
+
+        // Expand match_any aliases into the concrete fields they target.
+        $expanded = [];
+        foreach ($searchFields as $searchField) {
+            [$name, $filter] = array_pad(explode(':', $searchField ?? '', 2), 2, null);
+            $fieldSpec = $spec[$name] ?? null;
+            if (is_array($fieldSpec) && !empty($fieldSpec['match_any'])) {
+                foreach ((array) $fieldSpec['match_any'] as $matchField) {
+                    $expanded[] = [$matchField, $filter];
+                }
+                continue;
+            }
+            $expanded[] = [$name, $filter];
+        }
+
+        // Keep only fields with a database column the typed term can be filtered against.
+        $resolved = [];
+        foreach ($expanded as [$name, $filter]) {
+            $dbField = $this->resolveDbField($dataClass, $name);
+            if (!$dbField || $dbField instanceof DBComposite) {
+                continue;
+            }
+            if ($filter !== null && !$dbField instanceof DBString) {
+                [$filterName, $modifiers] = array_pad(explode(':', $filter, 2), 2, null);
+                // "Greater than" and the like can't be applied to a typed term: a date
+                // column throws, a number column matches unrelated records.
+                if (in_array($filterName, self::RANGE_FILTERS, true)) {
+                    continue;
+                }
+                // An exact match parses the term as a date, which throws on any other text.
+                if ($filterName === 'ExactMatch' && ($dbField instanceof DBDate || $dbField instanceof DBTime)) {
+                    $filter = $modifiers === null ? 'StartsWith' : "StartsWith:{$modifiers}";
+                }
+            }
+            $resolved[] = $filter === null ? $name : "{$name}:{$filter}";
+        }
+        $resolved = array_values(array_unique($resolved));
+
+        // If no field survived (e.g. only date ranges are configured), fall back to the
+        // conventional Title/Name columns so search still works.
+        if (!$resolved) {
+            $singleton = DataObject::singleton($dataClass);
+            foreach (['Title', 'Name'] as $fallback) {
+                if ($singleton->dbObject($fallback) instanceof DBString) {
+                    return [$fallback];
+                }
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Find the database column a (possibly dot-notation relation) field name points to,
+     * or null if there is none.
+     *
+     * @param class-string<DataObject> $dataClass
+     */
+    protected function resolveDbField(string $dataClass, string $fieldName): ?DBField
+    {
+        $singleton = DataObject::singleton($dataClass);
+        $parts = explode('.', $fieldName);
+        $field = array_pop($parts);
+        foreach ($parts as $relation) {
+            $relationClass = $singleton->getRelationClass($relation);
+            if (!$relationClass || !is_a($relationClass, DataObject::class, true)) {
+                return null;
+            }
+            $singleton = DataObject::singleton($relationClass);
+        }
+        return $singleton->dbObject($field);
+    }
+
+    protected function emptyResponse(): HTTPResponse
+    {
+        $response = HTTPResponse::create(json_encode([]));
         $response->addHeader('Content-Type', 'application/json');
         return $response;
     }
